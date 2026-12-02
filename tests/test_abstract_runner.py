@@ -116,6 +116,12 @@ class AbstractRunnerTests(unittest.TestCase):
             redraw = subprocess.run([rscript, "--vanilla", "-e", redraw_expression], cwd=str(repo), env=environment,
                                     capture_output=True, text=True)
             self.assertEqual(redraw.returncode, 0, redraw.stdout + redraw.stderr)
+            # Simulate RStudio source() from a working directory outside ep_qi.
+            outside_expression = ('options(hrs.output_dir=' + json.dumps(output.as_posix()) + '); source(' +
+                                  json.dumps((repo / "analysis/analyze_access_combinations.R").as_posix()) + ')')
+            outside = subprocess.run([rscript, "--vanilla", "-e", outside_expression], cwd=str(root), env=environment,
+                                     capture_output=True, text=True)
+            self.assertEqual(outside.returncode, 0, outside.stdout + outside.stderr)
             for path in (output / "shareable").glob("*"):
                 if path.suffix in {".pdf", ".png"}:
                     self.assertGreater(path.stat().st_size, 1000)

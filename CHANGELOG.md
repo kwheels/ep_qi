@@ -84,3 +84,7 @@
 ## 2026-11-19
 
 - Add separate inclusive-combination and exact-pattern chi-squared tables for all three abstract cohorts, with explicit unknown handling, sparse-count flags, raw/BH p-values and inference counts. Add a saved-dataset runner; retain existing figures and single-technique outputs.
+
+## 2026-12-02
+
+- Resolve combination-analysis helper paths from the sourced file or active RStudio editor, with an explicit analysis-directory option and actionable missing-path error. Verify sourcing from outside the repository.

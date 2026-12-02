@@ -1,9 +1,21 @@
 # Refresh aggregate technique-combination tests from saved included procedures.
 # Run from ep_qi: Rscript analysis/analyze_access_combinations.R
 suppressPackageStartupMessages({library(dplyr); library(stringr); library(readr)})
-script_arg <- grep("^--file=", commandArgs(FALSE), value = TRUE)
-analysis_dir <- if (length(script_arg)) dirname(normalizePath(sub("^--file=", "", script_arg[1]))) else
-  if (file.exists("analysis/abstract_helpers.R")) "analysis" else "."
+resolve_combination_analysis_dir <- function() {
+  # source() provides ofile even when the working directory is elsewhere.
+  sourced <- unlist(lapply(sys.frames(), function(frame) frame$ofile), use.names = FALSE)
+  script_arg <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))
+  editor <- if (requireNamespace("rstudioapi", quietly = TRUE) && rstudioapi::isAvailable())
+    tryCatch(rstudioapi::getSourceEditorContext()$path, error = function(e) character()) else character()
+  candidates <- c(getOption("hrs.analysis_dir", character()), dirname(rev(sourced)),
+                  dirname(script_arg), dirname(editor), "analysis", ".")
+  for (candidate in unique(candidates[nzchar(candidates)])) {
+    if (all(file.exists(file.path(candidate, c("note_merge_helpers.R", "abstract_helpers.R")))))
+      return(normalizePath(candidate, mustWork = TRUE))
+  }
+  stop("Cannot locate analysis helpers. Source this script by its full path, or set options(hrs.analysis_dir='/path/to/ep_qi/analysis'). Working directory: ", getwd())
+}
+analysis_dir <- resolve_combination_analysis_dir()
 source(file.path(analysis_dir, "note_merge_helpers.R"))
 source(file.path(analysis_dir, "abstract_helpers.R"))
 data_dir <- getOption("hrs.data_dir", "/home/kwheels/cied_complications")
