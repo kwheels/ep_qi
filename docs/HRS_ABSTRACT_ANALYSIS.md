@@ -121,7 +121,7 @@ Rscript analysis/export_reviewed_diagnoses.R /home/kwheels/cied_complications/hr
 
 ## Abstract figures
 
-The main analysis and `Rscript analysis/plot_access_results.R` generate two variants for each of `access_ptx`, `access_ptx_completedemo`, and `access_ptx_noteonly`: the original stem has a full 0–100% axis with an inset; the `_detail` stem has only the detail axis. Both export PDF and 300-dpi PNG at 5 x 5 inches. All detail panels share a zero-based scale. Bottom notes and the former fourth-quadrant definitions are omitted. Asterisks now indicate raw p < 0.05, not sparse expected counts. Denominators and rates remain above the bars.
+The main analysis and `Rscript analysis/plot_access_results.R` generate two variants for each of `access_ptx`, `access_ptx_completedemo`, and `access_ptx_noteonly`: the original stem has a full 0–100% axis with an inset; the `_detail` stem has only the detail axis. Both export PDF and 300-dpi PNG at 5 x 5 inches. All detail panels share a zero-based scale. The overall cohort title, bottom notes and former fourth-quadrant definitions are omitted; technique panel headings remain. Asterisks now indicate raw p < 0.05, not sparse expected counts. Denominators and rates remain above the bars.
 
 The figure helper recomputes two-sided Fisher exact p-values from each row's event and procedure counts, even when redrawing legacy aggregate CSVs. Redrawing does not update the source CSVs; rerun the analysis to refresh all numerical outputs. Definitions of overlapping groups, scoped fluoroscopy assumptions and the test belong in the accompanying abstract/caption and remain available in aggregate metadata.
 

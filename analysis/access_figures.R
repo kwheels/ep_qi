@@ -79,14 +79,14 @@ write_access_figure <- function(results, output_stem, cohort_label,
   })
   # Compose ggplot grobs using standard grid viewports, with no base plotting.
   rows <- ceiling(length(panels) / 2)
-  layout <- grid::grid.layout(rows + 1, 2,
-    heights = grid::unit(c(0.25, rep(4.75 / rows, rows)), "null"))
-  children <- list(grid::textGrob(cohort_label, gp = grid::gpar(fontfamily = family, fontsize = 8, fontface = "bold"),
-    vp = grid::viewport(layout.pos.row = 1, layout.pos.col = 1:2)))
+  # cohort_label remains an accepted argument for existing callers.
+  # The accompanying legend supplies the cohort title.
+  layout <- grid::grid.layout(rows, 2)
+  children <- list()
   for (i in seq_along(panels)) {
     g <- ggplot2::ggplotGrob(panels[[i]])
     g$name <- paste0("technique-panel-", i)
-    g$vp <- grid::viewport(layout.pos.row = 2 + (i - 1) %/% 2, layout.pos.col = 1 + (i - 1) %% 2)
+    g$vp <- grid::viewport(layout.pos.row = 1 + (i - 1) %/% 2, layout.pos.col = 1 + (i - 1) %% 2)
     children[[length(children) + 1]] <- g
   }
   figure <- grid::grobTree(children = do.call(grid::gList, children), vp = grid::viewport(layout = layout))

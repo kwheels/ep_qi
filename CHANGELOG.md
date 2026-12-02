@@ -2,6 +2,8 @@
 
 ## 2026-12-02
 
+- Remove the overall cohort title and its reserved space from both figure variants; retain technique panel headings.
+
 - Use two-sided Fisher exact p-values for single-technique and combination comparisons; retain legacy CSV names and empty Pearson statistic/df columns for compatibility.
 - Export nested full/detail and detail-only figures, remove bottom notes, and mark only p < 0.05 with an asterisk. Figure redraws recompute Fisher p-values from aggregate counts.
 
@@ -91,5 +93,7 @@
 - Add separate inclusive-combination and exact-pattern chi-squared tables for all three abstract cohorts, with explicit unknown handling, sparse-count flags, raw/BH p-values and inference counts. Add a saved-dataset runner; retain existing figures and single-technique outputs.
 
 ## 2026-12-02
+
+- Remove the overall cohort title and its reserved space from both figure variants; retain technique panel headings.
 
 - Resolve combination-analysis helper paths from the sourced file or active RStudio editor, with an explicit analysis-directory option and actionable missing-path error. Verify sourcing from outside the repository.
