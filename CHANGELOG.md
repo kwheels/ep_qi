@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-02
+
+- Use two-sided Fisher exact p-values for single-technique and combination comparisons; retain legacy CSV names and empty Pearson statistic/df columns for compatibility.
+- Export nested full/detail and detail-only figures, remove bottom notes, and mark only p < 0.05 with an asterisk. Figure redraws recompute Fisher p-values from aggregate counts.
+
 ## 2026-11-19
 
 - Use eligible procedures with matched procedure notes throughout the HRS abstract, including its cohort counts, demographics, procedure mix, figures and access-combination tests. Keep PTX assignment on the full baseline and report eligible procedures excluded for missing notes.

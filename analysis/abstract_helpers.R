@@ -86,6 +86,7 @@ three_way_or <- function(a, b) {
   as_access_flag(a) | as_access_flag(b)
 }
 
+# Legacy function name retained for existing callers; p_value is Fisher two-sided.
 access_chisquare <- function(data, variable, label) {
   known <- !is.na(data[[variable]]) & !is.na(data$pneumothorax)
   exposure <- data[[variable]][known]
@@ -95,20 +96,20 @@ access_chisquare <- function(data, variable, label) {
   expected <- if (sum(tab)) outer(rowSums(tab), colSums(tab)) / sum(tab) else matrix(NA_real_, 2, 2)
   p <- statistic <- NA_real_
   if (estimable) {
-    test <- suppressWarnings(chisq.test(tab, correct = FALSE))
+    test <- fisher.test(tab, alternative = "two.sided")
     p <- unname(test$p.value)
-    statistic <- unname(test$statistic)
+    statistic <- NA_real_
   }
   n_yes <- sum(exposure %in% TRUE)
   n_no <- sum(exposure %in% FALSE)
   tibble(technique = label, n_known = sum(known), n_missing = sum(!known),
          n_used = n_yes, ptx_used = sum(tab[2, 2]), pct_ptx_used = if (n_yes) 100 * tab[2, 2] / n_yes else NA_real_,
          n_not_used = n_no, ptx_not_used = sum(tab[1, 2]), pct_ptx_not_used = if (n_no) 100 * tab[1, 2] / n_no else NA_real_,
-         pearson_chisq = statistic, df = if (estimable) 1L else NA_integer_, p_value = p,
+         pearson_chisq = statistic, df = NA_integer_, p_value = p,
          min_expected = if (sum(tab)) min(expected) else NA_real_,
          n_expected_below_5 = if (sum(tab)) sum(expected < 5) else NA_integer_,
          sparse_expected_counts = if (sum(tab)) any(expected < 5) else NA,
-         test_status = if (estimable) "Pearson chi-squared; no continuity correction" else "Not estimable: absent exposure or outcome group")
+         test_status = if (estimable) "Fisher exact; two-sided" else "Not estimable: absent exposure or outcome group")
 }
 
 access_comparison_table <- function(data, split_imaging = FALSE) {

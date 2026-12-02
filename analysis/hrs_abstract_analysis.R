@@ -135,9 +135,9 @@ procedure_types <- cohort %>% group_by(procedure_group) %>% summarise(n_procedur
   mutate(pct_procedures = 100 * n_procedures / nrow(cohort))
 write_csv(procedure_types, file.path(shareable_dir, "new_implant_revision_summary.csv"))
 
-# 4. Three requested procedure-level 2x2 Pearson chi-squared comparisons.
+# 4. Three requested procedure-level 2x2 two-sided Fisher exact comparisons.
 # Groups compare used vs not-used for each technique; techniques may overlap.
-# No Firth model, no automatic switch to Fisher, no continuity correction.
+# Fisher exact is used for every estimable comparison; no regression model.
 access_results <- access_comparison_table(cohort)
 write_csv(access_results, file.path(shareable_dir, "access_chisquared.csv"))
 
@@ -203,7 +203,7 @@ writeLines(c(
   "Scoped fluoroscopy assumptions use only the preserved no-access QC subset, specific atrial/RV/LV lead insertion and no positive technique; original documented flags are preserved.",
   "Tunneled-only subcutaneous/EV procedures are excluded and retained in private/tunneled_access_audit.csv; mixed qualifying transvenous implants remain separately flagged.",
   "Chi-squared p-values are unadjusted; inspect sparse expected-count flags.",
-  "Repeated procedures within patients are not cluster-adjusted by the requested chi-squared tests.",
+  "Repeated procedures within patients are not cluster-adjusted by the requested Fisher exact tests.",
   "Field maps require verification; race/ethnicity and diagnoses remain provisional until reviewed.",
   "Only the shareable subfolder omits individual values. Review free-text diagnosis terms locally before sharing."
 ), file.path(shareable_dir, "analysis_definitions.txt"))

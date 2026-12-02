@@ -1,13 +1,24 @@
-# ggplot2 nested PTX figures from aggregate comparison tables. R 4.5.1+.
+# ggplot2 PTX figures (nested and detail-only) from aggregate comparison tables. R 4.5.1+.
 # JAMA-inspired colors: ggsci default palette, first two entries.
 write_access_figure <- function(results, output_stem, cohort_label,
                                 colors = getOption("hrs.figure_colors", c("#374E55", "#DF8F44")),
-                                family = getOption("hrs.figure_family", "sans")) {
+                                family = getOption("hrs.figure_family", "sans"),
+                                axis_view = c("both", "detail")) {
+  axis_view <- match.arg(axis_view)
   if (!requireNamespace("ggplot2", quietly = TRUE) || packageVersion("ggplot2") < "3.4.0")
     stop("Install ggplot2 >= 3.4.0 to create abstract figures.")
   required <- c("technique", "n_used", "n_not_used", "ptx_used", "ptx_not_used",
-                "pct_ptx_used", "pct_ptx_not_used", "p_value", "sparse_expected_counts")
+                "pct_ptx_used", "pct_ptx_not_used")
   stopifnot(all(required %in% names(results)), nrow(results) > 0, length(colors) == 2)
+  # Recompute from aggregate counts so legacy CSV p-values cannot be plotted.
+  results$p_value <- vapply(seq_len(nrow(results)), function(i) {
+    r <- results[i, ]
+    tab <- matrix(c(r$ptx_used, r$n_used - r$ptx_used,
+                    r$ptx_not_used, r$n_not_used - r$ptx_not_used), nrow = 2, byrow = TRUE)
+    stopifnot(all(is.finite(tab)), all(tab >= 0), all(tab == floor(tab)))
+    if (all(rowSums(tab) > 0) && all(colSums(tab) > 0))
+      fisher.test(tab, alternative = "two.sided")$p.value else NA_real_
+  }, numeric(1))
   # Assemble grobs on an explicit disposable device, avoiding Rplots.pdf when
   # called from an otherwise non-graphical Rscript session.
   grDevices::pdf(NULL, width = 5, height = 5)
@@ -58,13 +69,18 @@ write_access_figure <- function(results, output_stem, cohort_label,
       ggplot2::labs(x = NULL, y = "Pneumothorax Rate (%)", title = label) +
       ggplot2::annotation_custom(ggplot2::ggplotGrob(inset), xmin = 0.60, xmax = 2.55, ymin = 9, ymax = 93) +
       ggplot2::annotate("text", x = 1.5, y = 99, vjust = 1, size = 2.8, family = family,
-        label = paste0(p_label(r$p_value), if (isTRUE(r$sparse_expected_counts)) " *" else ""))
+        label = paste0(p_label(r$p_value), if (isTRUE(r$p_value < 0.05)) " *" else ""))
+    if (axis_view == "detail") {
+      main <- inset +
+        ggplot2::labs(y = "Pneumothorax Rate (%)", title = label,
+          subtitle = paste0(p_label(r$p_value), if (isTRUE(r$p_value < 0.05)) " *" else ""))
+    }
     main
   })
   # Compose ggplot grobs using standard grid viewports, with no base plotting.
   rows <- ceiling(length(panels) / 2)
-  layout <- grid::grid.layout(rows + 2, 2,
-    heights = grid::unit(c(0.25, rep(4.35 / rows, rows), 0.40), "null"))
+  layout <- grid::grid.layout(rows + 1, 2,
+    heights = grid::unit(c(0.25, rep(4.75 / rows, rows)), "null"))
   children <- list(grid::textGrob(cohort_label, gp = grid::gpar(fontfamily = family, fontsize = 8, fontface = "bold"),
     vp = grid::viewport(layout.pos.row = 1, layout.pos.col = 1:2)))
   for (i in seq_along(panels)) {
@@ -73,18 +89,11 @@ write_access_figure <- function(results, output_stem, cohort_label,
     g$vp <- grid::viewport(layout.pos.row = 2 + (i - 1) %/% 2, layout.pos.col = 1 + (i - 1) %% 2)
     children[[length(children) + 1]] <- g
   }
-  if (length(panels) == 3) children[[length(children) + 1]] <- grid::textGrob(
-    "Full axis: 0-100%\nInsets: PTX / total; percent\nN = procedures\nTechniques may overlap",
-    gp = grid::gpar(fontfamily = family, fontsize = 8),
-    vp = grid::viewport(layout.pos.row = 3, layout.pos.col = 2))
-  assumed_n <- if ("n_fluoroscopy_assumed" %in% names(results)) max(results$n_fluoroscopy_assumed, 0, na.rm = TRUE) else 0
-  children[[length(children) + 1]] <- grid::textGrob(
-    paste0("Labels: PTX events / procedures; PTX %. Groups overlap.\nPearson chi-squared; no continuity correction. * Expected count <5.\nFluoroscopy only = without venogram.",
-           if (assumed_n > 0) paste0("\nFluoroscopy includes ", assumed_n, " scoped assumptions.") else ""),
-    gp = grid::gpar(fontfamily = family, fontsize = 5.8),
-    vp = grid::viewport(layout.pos.row = rows + 2, layout.pos.col = 1:2))
   figure <- grid::grobTree(children = do.call(grid::gList, children), vp = grid::viewport(layout = layout))
   ggplot2::ggsave(paste0(output_stem, ".pdf"), plot = figure, width = 5, height = 5, units = "in", bg = "white", useDingbats = FALSE)
   ggplot2::ggsave(paste0(output_stem, ".png"), plot = figure, width = 5, height = 5, units = "in", dpi = 300, bg = "white")
+  if (axis_view == "both")
+    write_access_figure(results, paste0(output_stem, "_detail"), cohort_label,
+                        colors = colors, family = family, axis_view = "detail")
   invisible(panels)
 }

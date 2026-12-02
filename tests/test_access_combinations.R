@@ -1,4 +1,4 @@
-# Synthetic, hand-counted combination denominators and Pearson comparisons.
+# Synthetic, hand-counted combination denominators and Fisher comparisons.
 suppressPackageStartupMessages({library(dplyr); library(stringr)})
 source("analysis/note_merge_helpers.R")
 source("analysis/abstract_helpers.R")
@@ -12,7 +12,7 @@ stopifnot(nrow(result) == 12)
 pair <- filter(result, definition == "At least these techniques", technique == "Micropuncture + Ultrasound")
 stopifnot(pair$n_used == 2, pair$ptx_used == 1, pair$n_not_used == 4, pair$ptx_not_used == 2,
           pair$n_missing == 2, pair$n_fluoroscopy_assumed_in_group == 1)
-expected_p <- suppressWarnings(chisq.test(matrix(c(1, 1, 2, 2), nrow = 2, byrow = TRUE), correct = FALSE)$p.value)
+expected_p <- suppressWarnings(fisher.test(matrix(c(1, 1, 2, 2), nrow = 2, byrow = TRUE), alternative = "two.sided")$p.value)
 stopifnot(isTRUE(all.equal(pair$p_value, expected_p)))
 exact <- filter(result, definition == "Exact pattern", technique == "Micropuncture + Ultrasound")
 stopifnot(exact$n_used == 1, exact$ptx_used == 1, exact$n_known == 5, exact$n_missing == 3)

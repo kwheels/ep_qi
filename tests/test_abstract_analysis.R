@@ -3,11 +3,11 @@ suppressPackageStartupMessages({ library(dplyr); library(tidyr); library(stringr
 source("analysis/note_merge_helpers.R")
 source("analysis/abstract_helpers.R")
 
-# Chi-squared test matches Pearson's uncorrected result, with explicit missingness.
+# Fisher test matches the two-sided exact result, with explicit missingness.
 d <- tibble(access = c(rep(TRUE, 10), rep(FALSE, 10), NA),
             pneumothorax = c(1, rep(0, 9), 1, 1, rep(0, 8), 0))
 r <- access_chisquare(d, "access", "Test")
-expected <- suppressWarnings(chisq.test(matrix(c(9, 1, 8, 2), nrow = 2, byrow = TRUE), correct = FALSE))
+expected <- suppressWarnings(fisher.test(matrix(c(9, 1, 8, 2), nrow = 2, byrow = TRUE), alternative = "two.sided"))
 stopifnot(r$n_known == 20, r$n_missing == 1, isTRUE(all.equal(r$p_value, unname(expected$p.value))), r$sparse_expected_counts)
 degenerate <- access_chisquare(tibble(access = c(TRUE, FALSE), pneumothorax = c(0L, 0L)), "access", "Test")
 stopifnot(is.na(degenerate$p_value), grepl("Not estimable", degenerate$test_status))
@@ -173,3 +173,11 @@ export_reviewed_diagnoses(file.path(folder, "review.csv"), file.path(folder, "sh
 shared <- read_csv(file.path(folder, "share.csv"), show_col_types = FALSE)
 stopifnot(nrow(shared) == 1, !"diagnosis_term" %in% names(shared))
 message("Synthetic abstract-analysis checks passed.")
+
+# Sparse benchmark with a two-sided Fisher p-value distinct from Pearson.
+benchmark <- tibble(access = c(rep(TRUE, 10), rep(FALSE, 14)),
+                    pneumothorax = c(1L, rep(0L, 9), rep(1L, 11), rep(0L, 3)))
+benchmark_result <- access_chisquare(benchmark, "access", "Benchmark")
+stopifnot(abs(benchmark_result$p_value - 0.0027594561852200836) < 1e-12,
+          is.na(benchmark_result$pearson_chisq), is.na(benchmark_result$df),
+          benchmark_result$test_status == "Fisher exact; two-sided")
