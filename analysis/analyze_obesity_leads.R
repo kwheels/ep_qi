@@ -1,7 +1,7 @@
 # Refresh obesity and lead-count outputs from saved included procedures.
 suppressPackageStartupMessages({library(dplyr); library(stringr); library(readr); library(lubridate)})
 resolve_predictor_dir <- function() {
-  sourced <- unlist(lapply(sys.frames(), function(frame) frame$ofile), use.names = FALSE)
+  sourced <- as.character(unlist(lapply(sys.frames(), function(frame) frame$ofile), use.names = FALSE))
   cli <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))
   editor <- if (requireNamespace("rstudioapi", quietly = TRUE) && rstudioapi::isAvailable())
     tryCatch(rstudioapi::getSourceEditorContext()$path, error = function(e) character()) else character()

@@ -134,6 +134,17 @@ class AbstractRunnerTests(unittest.TestCase):
             outside = subprocess.run([rscript, "--vanilla", "-e", outside_expression], cwd=str(root), env=environment,
                                      capture_output=True, text=True)
             self.assertEqual(outside.returncode, 0, outside.stdout + outside.stderr)
+            # Direct --file execution has no source() frame (ofile is NULL).
+            profile = root / "cli_test_profile.R"
+            profile.write_text('options(hrs.data_dir=' + json.dumps(root.as_posix()) +
+                               ', hrs.output_dir=' + json.dumps(output.as_posix()) + ')\n', encoding="utf-8")
+            cli_environment = environment.copy()
+            cli_environment["R_PROFILE_USER"] = str(profile)
+            for filename in ["analyze_obesity_leads.R", "analyze_access_combinations.R"]:
+                cli_run = subprocess.run([rscript, "--no-site-file", "--no-environ", "--no-save", "--no-restore",
+                                          str(repo / "analysis" / filename)], cwd=str(root), env=cli_environment,
+                                         capture_output=True, text=True)
+                self.assertEqual(cli_run.returncode, 0, cli_run.stdout + cli_run.stderr)
             for path in (output / "shareable").glob("*"):
                 if path.suffix in {".pdf", ".png"}:
                     self.assertGreater(path.stat().st_size, 1000)

@@ -3,7 +3,7 @@
 suppressPackageStartupMessages({library(dplyr); library(stringr); library(readr)})
 resolve_combination_analysis_dir <- function() {
   # source() provides ofile even when the working directory is elsewhere.
-  sourced <- unlist(lapply(sys.frames(), function(frame) frame$ofile), use.names = FALSE)
+  sourced <- as.character(unlist(lapply(sys.frames(), function(frame) frame$ofile), use.names = FALSE))
   script_arg <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))
   editor <- if (requireNamespace("rstudioapi", quietly = TRUE) && rstudioapi::isAvailable())
     tryCatch(rstudioapi::getSourceEditorContext()$path, error = function(e) character()) else character()
