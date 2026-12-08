@@ -11,6 +11,10 @@ import unicodedata
 from collections import Counter
 from functools import partial
 from pathlib import Path
+try:
+    from .lead_counts import count_inserted_leads
+except ImportError:
+    from lead_counts import count_inserted_leads
 
 from reconcile_access import date_text, mrn_text, write_csv
 try:
@@ -133,11 +137,12 @@ def run(input_path, output_dir):
             leadless_heading = procedure_heading and re.search(r"\bleadless\b", procedure_heading.group(1), re.I)
             common = dict(source_row=source_row, mrn=mrn, procedure_date=date, note_id=row.get("note_id", ""))
             subq, ev, evidence = device_mentions(row["full_note"])
+            lead_counts = count_inserted_leads(items, extraction_issues)
             records.append(dict(common, procedure_count=len(items), distinct_procedure_count=len(set(l.casefold() for l in labels)),
                                 procedures=" | ".join(labels), loop_recorder_mentioned=int(any(LOOP.search(i) for i in items)),
                                 note_mentions_subcutaneous_icd=int(subq), note_mentions_extravascular_icd=int(ev),
                                 nontransvenous_device_evidence=evidence,
-                                needs_review=int(bool(issues)), review_reason="; ".join(issues), procedures_section=section))
+                                needs_review=int(bool(issues)), review_reason="; ".join(issues), procedures_section=section, **lead_counts))
             for number, (item, label) in enumerate(zip(items, labels), 1):
                 if leadless_heading and re.search(r"\b(?:atrial|ventricular)\s+device\s+insertion\b", label, re.I):
                     item += " [PROCEDURE heading: " + procedure_heading.group(1).strip() + "]"

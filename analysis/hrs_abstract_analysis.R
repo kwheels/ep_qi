@@ -11,11 +11,17 @@ analysis_dir <- if (length(script_arg)) dirname(normalizePath(sub("^--file=", ""
 source(file.path(analysis_dir, "note_merge_helpers.R"))
 source(file.path(analysis_dir, "abstract_helpers.R"))
 source(file.path(analysis_dir, "access_figures.R"))
+source(file.path(analysis_dir, "predictor_helpers.R"))
 
 # Configuration: paths can be changed here or set via options() before source().
 data_dir <- getOption("hrs.data_dir", "/home/kwheels/cied_complications")
 output_dir <- getOption("hrs.output_dir", file.path(data_dir, "hrs_abstract_output"))
 demographic_dir <- getOption("hrs.demographic_dir", file.path(data_dir, "demographic_extraction_output"))
+comorbidity_candidates <- c(file.path(demographic_dir, "long/Comorbidities.csv"),
+  file.path(demographic_dir, "Comorbidities.csv"), file.path(data_dir, "Comorbidities.csv"))
+comorbidity_file <- getOption("hrs.comorbidities_file", if (any(file.exists(comorbidity_candidates)))
+  comorbidity_candidates[file.exists(comorbidity_candidates)][1] else comorbidity_candidates[1])
+lead_count_file <- getOption("hrs.lead_count_file", file.path(data_dir, "procedure_inventory_v1/lead_counts.csv"))
 eligibility_file <- getOption("hrs.eligibility_file", file.path(data_dir, "procedure_categories_v1/procedure_eligibility.csv"))
 revision_policy <- getOption("hrs.unconfirmed_revision_policy", "access_flag") # "exclude" supported
 dob_encoding <- getOption("hrs.dob_encoding", "auto") # set "excel" only after confirming Excel serial DOBs
@@ -92,6 +98,13 @@ write_csv(demo$dob_profile, file.path(shareable_dir, "dob_format_profile.csv"))
 write_csv(demo$dob_qc, file.path(private_dir, "unparsed_dob_values.csv"))
 if (nrow(demo$dob_qc)) warning("Some nonblank DOBs could not be parsed. Review shareable/dob_format_profile.csv and local unparsed_dob_values.csv before interpreting age.")
 cohort <- add_demographics(cohort, demo$data)
+obesity <- load_obesity(comorbidity_file)
+write_csv(obesity$data, file.path(private_dir, "obesity_patient_audit.csv"))
+write_csv(obesity$qc, file.path(private_dir, "obesity_source_qc.csv"))
+write_csv(obesity$status, file.path(shareable_dir, "obesity_definition.csv"))
+if (!file.exists(comorbidity_file)) message("Comorbidities.csv unavailable: obesity remains unknown; set options(hrs.comorbidities_file=...).")
+cohort <- add_predictors(cohort, obesity, lead_count_file)
+write_predictor_outputs(cohort, private_dir, shareable_dir)
 write_csv(demo$issues, file.path(private_dir, "demographic_multivalue_qc.csv"))
 write_csv(cohort %>% filter(age_invalid), file.path(private_dir, "invalid_ages.csv"))
 write_csv(cohort, file.path(private_dir, "final_procedure_dataset.csv"))

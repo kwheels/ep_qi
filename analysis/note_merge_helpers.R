@@ -93,6 +93,13 @@ read_reviewed_notes <- function(folder, eligibility_file) {
   if (!"qualifying_procedures" %in% names(eligibility)) eligibility$qualifying_procedures <- NA_character_
   if (!"all_procedures" %in% names(eligibility)) eligibility$all_procedures <- NA_character_
   if (!"eligibility_status" %in% names(eligibility)) eligibility$eligibility_status <- NA_character_
+  if (!"lead_count" %in% names(eligibility)) eligibility$lead_count <- NA_character_
+  if (!"lead_count_needs_review" %in% names(eligibility)) eligibility$lead_count_needs_review <- "1"
+  original_lead_count <- eligibility$lead_count
+  eligibility$lead_count <- suppressWarnings(as.numeric(original_lead_count))
+  if (any(!is.na(original_lead_count) & trimws(original_lead_count) != "" & is.na(eligibility$lead_count))) stop("Invalid lead_count value in eligibility CSV.")
+  invalid_lead <- !is.na(eligibility$lead_count) & (eligibility$lead_count < 0 | eligibility$lead_count != floor(eligibility$lead_count))
+  if (any(invalid_lead)) stop("Lead counts must be nonnegative integers or blank.")
   device_flags <- c("has_subcutaneous_icd", "has_extravascular_icd", "note_mentions_subcutaneous_icd",
                     "note_mentions_extravascular_icd", "nontransvenous_device_needs_review", "has_tunneled_access", "tunneled_access_only")
   for (flag in device_flags) if (!flag %in% names(eligibility)) eligibility[[flag]] <- NA_character_
@@ -101,6 +108,8 @@ read_reviewed_notes <- function(folder, eligibility_file) {
     note_eligibility_rows = n(),
     note_eligibility_conflict = n_distinct(note_access_eligible, na.rm = TRUE) > 1L,
     note_access_eligible = eligibility_consensus(note_access_eligible),
+    lead_count = if (n_distinct(lead_count, na.rm = TRUE) == 1L && !any(as_access_flag(lead_count_needs_review) %in% TRUE)) first(na.omit(lead_count)) else NA_real_,
+    note_lead_count_needs_review = any(as_access_flag(lead_count_needs_review) %in% TRUE),
     note_category_needs_review = any(as_access_flag(needs_review) %in% TRUE),
     note_subcutaneous_icd = anything_counts(as_access_flag(has_subcutaneous_icd)),
     note_extravascular_icd = anything_counts(as_access_flag(has_extravascular_icd)),

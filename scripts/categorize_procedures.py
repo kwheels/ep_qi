@@ -155,6 +155,9 @@ def run(inventory, output):
             "generator_only_or_change_miheart_check"})
         if tunneled_only:
             unknown = False
+        lead_values = {r.get("lead_count", "") for r in note_rows} - {""}
+        lead_count = next(iter(lead_values)) if len(lead_values) == 1 else ""
+        lead_review = len(lead_values) != 1 or any(r.get("lead_count_needs_review", "1") == "1" for r in note_rows)
         mention_subq = any(r.get("note_mentions_subcutaneous_icd") == "1" for r in note_rows)
         mention_ev = any(r.get("note_mentions_extravascular_icd") == "1" for r in note_rows)
         device_review = bool(qualifying) and (mention_subq or mention_ev or bool(categories & {"subcutaneous_icd", "extravascular_icd"}))
@@ -177,6 +180,10 @@ def run(inventory, output):
             eligible, status = 0, "no_qualifying_implant_documented"
         cohort.append(dict(mrn=note_rows[0]["mrn"], mrn_match_key=key[0], procedure_date=note_rows[0]["procedure_date"],
                            note_access_eligible=eligible, eligibility_status=status,
+                           lead_count=lead_count, lead_count_needs_review=int(lead_review),
+                           lead_count_conflict=int(len(lead_values) > 1),
+                           lead_count_source_values=" | ".join(sorted(lead_values)),
+                           lead_count_review_reason="; ".join(sorted({r.get("lead_count_review_reason", "") for r in note_rows} - {""})),
                            qualifying_procedures=" | ".join(sorted(set(qualifying))),
                            categories=" | ".join(sorted(categories)),
                            all_procedures=" | ".join(sorted({i["procedure_label"] for i in components})),

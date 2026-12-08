@@ -155,3 +155,26 @@ The abstract cohort and its demographic-linked subset consider micropuncture, ul
 `n_used`/`ptx_used`/`pct_ptx_used` describe the combination/pattern group; `n_not_used` and corresponding fields describe its comparator. Missing counts, sparse expected counts, and non-estimable tests remain explicit. Tests are unadjusted two-sided Fisher exact, as in the single-technique analysis. `p_value_bh` supplements the raw `p_value`, with Benjamini-Hochberg adjustment separately within each definition in each cohort table. These exploratory comparisons overlap and are not independent; sparse rare-event tests require cautious interpretation. `n_fluoroscopy_assumed_in_group` reports group members carrying the scoped assumption, without changing original documentation.
 
 RStudio combination runner: helpers are resolved from an explicit `hrs.analysis_dir` option, the sourced script path, Rscript path, active RStudio source editor (when rstudioapi is available), or the working directory. To source from elsewhere, use `source("/absolute/path/to/ep_qi/analysis/analyze_access_combinations.R")`. For pasted/line-by-line code with no saved editor path, set `options(hrs.analysis_dir="/absolute/path/to/ep_qi/analysis")`. This does not change the data directory or cohort filtering.
+
+## Obesity and lead count
+
+The main script now reads Comorbidities.csv (default search order: demographic_extraction_output/long, demographic_extraction_output, then data_dir). Override with `options(hrs.comorbidities_file="/path/to/Comorbidities.csv")`. Rows are collapsed by normalized MRN: any encounter Obesity=1 is positive; usable zeros with no positive/invalid row are negative. Missing rows/all missing values are unknown, not zero; invalid codes are audited. This is an ever-recorded diagnosis across the supplied extract, not an encounter-matched or proven pre-procedure diagnosis. PatientID/EncounterID are not used to infer procedure linkage.
+
+Obesity prevalence counts unique identifiable included patients, with explicit known/unknown counts and percentages among known patients and all identifiable patients. PTX comparisons are at procedure level. Repeated procedures are not cluster-adjusted. No BMI-based obesity inference is made.
+
+`lead_count` counts new permanent transvenous lead insertion items, including attempted/unsuccessful insertion as requested. Existing, removed, abandoned, repair-only, reposition-only, temporary, leadless, epicardial and subcutaneous/EV leads are excluded. The example with atrial, RV and LV lead insertion yields 3. This is not total leads present after the procedure and not a count of successful implants only. Attempted items have a separate flag/count. Repeated sections are deduplicated by serial identity or identical normalized items. Conflicting candidate reports, plural/ambiguous descriptions and implants with no countable lead items remain blank for review; counts are not inferred from chamber count, CRT or device model. Distinct attempted/successful descriptions that could represent the same lead require review.
+
+The access parser and inventory expose lead_count. To refresh counts without replacing manually reviewed access/eligibility files, run:
+
+```bash
+python3 scripts/extract_lead_counts.py /home/kwheels/cied_complications/device_procedure_note_reconstruction/device_procedure_note_reconstruction/04_best_device_procedure_note_per_index_procedure.csv
+Rscript analysis/analyze_obesity_leads.R
+```
+
+The extractor writes procedure_inventory_v1/lead_counts.csv, lead_count_review.csv and lead_count_rejected.csv, replacing only those files. It counts per MRN/date and never sums duplicate candidate notes. The R runner uses the saved final procedure dataset, retains note-covered included procedures, and refreshes the new predictor tables. It leaves the original saved final dataset and access figures unchanged, writing private/predictor_procedure_dataset.csv as an enriched copy. Future full analysis runs integrate the predictors into final_procedure_dataset.csv automatically. `hrs.lead_count_file` overrides the separate count path; absent separate counts fall back to eligibility lead counts or unknown.
+
+Shareable outputs: obesity_prevalence.csv, obesity_ptx_summary.csv, lead_count_summary.csv, obesity_lead_count_ptx_tests.csv and obesity_definition.csv. The test table reports unadjusted Pearson chi-squared (no continuity correction) and Fisher two-sided exact p-values, known/missing denominators and sparse-count status. Lead count is an omnibus categorical count-by-PTX comparison (Rx2 Fisher test when more than two counts occur), not a linear trend test or adjusted model. Empty/constant groups yield explicit non-estimable results. An exact-test resource failure is reported; it never silently switches to simulation.
+
+Private outputs: obesity_patient_audit.csv, obesity_source_qc.csv, lead_count_missing_review.csv and the enriched procedure file. Values with no usable source stay unknown. Save individual files only in the protected research location; Git contains code and synthetic checks only.
+
+For manual lead adjudication, edit the complete lead_counts.csv and set lead_count_needs_review=0 for resolved counts; editing lead_count_review.csv alone does not change analysis inputs. Preserve an adjudicated copy before rerunning the extractor, which replaces its named outputs.

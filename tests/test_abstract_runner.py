@@ -46,6 +46,12 @@ class AbstractRunnerTests(unittest.TestCase):
                      [[str(i).zfill(5), "2024-01-01", int(i % 2 == 0), int(i % 3 == 0), 1, int(i % 3 != 0)] for i in range(1, 7)])
             csv_file(root / "procedure_categories_v1/procedure_eligibility.csv", ["mrn", "procedure_date", "note_access_eligible"],
                      [[str(i), "2024-01-01", 0 if i == 6 else 1] for i in range(1, 7)])
+            (root / "procedure_inventory_v1").mkdir()
+            csv_file(root / "procedure_inventory_v1/lead_counts.csv", ["mrn", "procedure_date", "lead_count", "lead_count_needs_review"],
+                     [[str(i), "2024-01-01", 1 + i % 3, 0] for i in range(1, 7)])
+            csv_file(demo / "long/Comorbidities.csv", ["MRN", "PatientID", "EncounterID", "Obesity"],
+                     [[str(i), "synthetic-guid-" + str(i), str(i), int(i % 2 == 1)] for i in range(1, 12)] +
+                     [["2", "synthetic-guid-2", "99", 1]])
             csv_file(root / "ptx_patients_clean.csv", ["mrn", "date_diagnosed"], [["1", "01/02/2024"], ["3", "01/03/2024"], ["7", "01/02/2024"]])
             csv_file(demo / "patients.csv", ["MRN", "PatientID", "PatientInfo__DOB", "DemographicInfo__Sex", "DemographicInfo__Ethnicity", "ClarityMedicalHistory__ProblemDescription"],
                      [[str(i).zfill(5), "synthetic-guid-" + str(i), "06/01/1950 00:00", "Female" if i % 2 else "Male", "Example ethnicity",
@@ -68,6 +74,11 @@ class AbstractRunnerTests(unittest.TestCase):
                 frozen = list(csv.DictReader(handle))
             self.assertEqual([r["mrn"] for r in frozen], ["00001", "00002"])
             self.assertTrue((output / "private/tunneled_access_audit.csv").exists())
+            for name in ["obesity_prevalence.csv", "obesity_ptx_summary.csv", "lead_count_summary.csv", "obesity_lead_count_ptx_tests.csv"]:
+                self.assertTrue((output / "shareable" / name).exists())
+            with (output / "shareable/obesity_prevalence.csv").open(newline="", encoding="utf-8") as handle:
+                obesity_summary = next(csv.DictReader(handle))
+            self.assertEqual(obesity_summary["n_obesity_positive"], "4")
             with (output / "shareable/cohort_counts.csv").open(newline="", encoding="utf-8") as handle:
                 counts = next(csv.DictReader(handle))
             self.assertEqual(counts["included_procedures"], "5")
@@ -112,7 +123,8 @@ class AbstractRunnerTests(unittest.TestCase):
                     if extension == "png":
                         self.assertEqual(struct.unpack(">II", image_path.read_bytes()[16:24]), (1500, 1500))
             redraw_expression = ('options(hrs.output_dir=' + json.dumps(output.as_posix()) + '); '
-                                 'source("analysis/plot_access_results.R"); source("analysis/analyze_access_combinations.R")')
+                                 'source("analysis/plot_access_results.R"); source("analysis/analyze_access_combinations.R"); '
+                                 'source("analysis/analyze_obesity_leads.R")')
             redraw = subprocess.run([rscript, "--vanilla", "-e", redraw_expression], cwd=str(repo), env=environment,
                                     capture_output=True, text=True)
             self.assertEqual(redraw.returncode, 0, redraw.stdout + redraw.stderr)

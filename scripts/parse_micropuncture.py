@@ -11,6 +11,10 @@ import sys
 import unicodedata
 from collections import Counter
 from pathlib import Path
+try:
+    from .lead_counts import lead_count_from_note
+except ImportError:
+    from lead_counts import lead_count_from_note
 
 TERM = re.compile(r"\bmicro[\s-]*puncture\b", re.I)
 # Explicit aliases keep matching auditable; avoid unrestricted fuzzy matching.
@@ -212,6 +216,9 @@ def main():
                 fields.append(technique + "_evidence")
         fields += ["ultrasound_matched_terms", "ultrasound_variant_match"]
         fields += ["access_difficulty_or_attempt", "access_conversion", "access_course_needs_review"]
+        fields += ["lead_count", "lead_count_needs_review", "lead_count_review_reason", "attempted_lead_insertion_items"]
+        if args.include_evidence:
+            fields.append("lead_count_evidence")
         if args.include_evidence:
             fields += ["access_difficulty_evidence", "access_conversion_evidence"]
         # Exclusive creation prevents silently replacing an existing results file.
@@ -223,6 +230,10 @@ def main():
                     raise ValueError(f"Malformed CSV record {row_number}; check quoting/columns. Output is incomplete.")
                 result = {name: row[name] for name in IDENTIFIERS if name in headers}
                 result.update(input_row_number=row_number, needs_review=0, mention_count=0)
+                lead_result = lead_count_from_note(row[args.note_column])
+                if not args.include_evidence:
+                    lead_result.pop("lead_count_evidence")
+                result.update(lead_result)
                 difficulty, conversion = access_course(row[args.note_column])
                 result["access_difficulty_or_attempt"] = int(bool(difficulty))
                 result["access_conversion"] = int(bool(conversion))

@@ -62,3 +62,5 @@ Ultrasound site rules: local femoral/groin-only evidence produces `femoral_acces
 Re-running extraction does not modify `access_technique_reviewed.csv`. Generate a separate review output with evidence and reconcile changed ultrasound classifications with your adjudicated file before rerunning R. MiHeart ultrasound remains subject to the existing anything-counts policy; this parser cannot determine the site of an unqualified database flag.
 
 Fluoroscopy matching includes flourscopic/flouroscopic spellings. A current needle-guidance sentence referencing previous/prior/old/existing leads as landmarks is not made historical by that phrase alone; genuine historical/planned guidance remains subject to uncertainty review.
+
+The parser also emits lead_count, lead_count_needs_review, lead_count_review_reason and attempted_lead_insertion_items from the performed list. Counts include attempted permanent transvenous insertions, not removals. Lead evidence is included only with --include-evidence. For a count-only refresh preserving access adjudications, use scripts/extract_lead_counts.py.

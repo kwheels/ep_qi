@@ -97,3 +97,7 @@
 - Remove the overall cohort title and its reserved space from both figure variants; retain technique panel headings.
 
 - Resolve combination-analysis helper paths from the sourced file or active RStudio editor, with an explicit analysis-directory option and actionable missing-path error. Verify sourcing from outside the repository.
+
+## 2026-12-08
+
+- Add ever-recorded obesity from encounter-level Comorbidities.csv, patient prevalence and procedure-level PTX comparisons. Add new/attempted transvenous lead counts with duplicate/conflict review, a count-only extractor preserving adjudicated files, and Pearson/two-sided Fisher exact tests for both predictors.

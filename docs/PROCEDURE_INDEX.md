@@ -87,3 +87,5 @@ Extravascular ICD recognition includes EV-CD (a wording variant), Medtronic Auro
 Lead repair without a separately documented qualifying implant/lead insertion is classified lead_repair_only and automatically excluded (excluded_lead_repair_only). Adjuncts and discharge-text contamination alone do not require review. A separate qualifying transvenous implant still takes precedence.
 
 Subcutaneous lead/coil/array and 6996S/6996SQ items are tunneled nontransvenous components, not transvenous lead insertions. `has_tunneled_access` also groups recognized Sub-Q/EV ICD components; `tunneled_access_only=1` automatically excludes cases without a separate qualifying component. Mixed transvenous implants remain eligible and flagged.
+
+Procedure records and eligibility exports now include lead_count (new plus attempted permanent transvenous lead insertions), count-review fields and conflicting source values. Ambiguous counts stay blank. The separate count-only extractor avoids overwriting reviewed eligibility files; see the abstract analysis documentation.
