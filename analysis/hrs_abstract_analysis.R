@@ -6,8 +6,8 @@ suppressPackageStartupMessages({
   library(readr); library(readxl); library(janitor)
 })
 script_arg <- grep("^--file=", commandArgs(FALSE), value = TRUE)
-analysis_dir <- if (length(script_arg)) dirname(normalizePath(sub("^--file=", "", script_arg[1]))) else
-  if (file.exists("analysis/note_merge_helpers.R")) "analysis" else "."
+analysis_dir <- getOption("hrs.analysis_dir", if (length(script_arg)) dirname(normalizePath(sub("^--file=", "", script_arg[1]))) else
+  if (file.exists("analysis/note_merge_helpers.R")) "analysis" else ".")
 source(file.path(analysis_dir, "note_merge_helpers.R"))
 source(file.path(analysis_dir, "abstract_helpers.R"))
 source(file.path(analysis_dir, "access_figures.R"))

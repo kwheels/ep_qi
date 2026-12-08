@@ -152,6 +152,25 @@ class AbstractRunnerTests(unittest.TestCase):
                 self.assertNotIn("SYNTHETIC_PRIVATE_DIAGNOSIS", path.read_text(encoding="utf-8"))
                 self.assertNotIn("synthetic-guid-", path.read_text(encoding="utf-8"))
             self.assertTrue((output / "private/diagnosis_terms_for_review.csv").exists())
+            # Package real synthetic inputs/results, relocate it, then rerun
+            # without any dependency on the original repository/data paths.
+            from scripts.package_amrish_share import build_package
+            notes = root / "selected_notes.csv"
+            csv_file(notes, ["phi_mrn", "proc_date", "full_note"],
+                     [["00001", "2024-01-01", "PROCEDURES PERFORMED:\n- Atrial lead insertion\nANESTHESIA: General"]])
+            bundle = build_package(repo, root, output, notes_file=notes)
+            relocated = root / "relocated_amrish_share"
+            bundle.resolve().relative_to(root.resolve())
+            relocated.resolve().relative_to(root.resolve())
+            bundle.rename(relocated)
+            rerun = subprocess.run([rscript, "--vanilla", str(relocated / "run_analysis.R")],
+                                   cwd=str(root), env=environment, capture_output=True, text=True)
+            self.assertEqual(rerun.returncode, 0, rerun.stdout + rerun.stderr)
+            with (relocated / "rerun_results/shareable/cohort_counts.csv").open(newline="", encoding="utf-8") as handle:
+                reproduced = next(csv.DictReader(handle))
+            self.assertEqual(reproduced["included_procedures"], counts["included_procedures"])
+            self.assertEqual(reproduced["included_procedures_with_ptx"], counts["included_procedures_with_ptx"])
+            self.assertTrue((relocated / "snapshot/private/final_procedure_dataset.csv").exists())
 
 
 if __name__ == "__main__":

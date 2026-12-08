@@ -13,6 +13,8 @@ venv/
 data/
 outputs/
 results/
+amrish_share/
+.amrish_build_*/
 access_reconciliation*/
 procedure_inventory*/
 test_access_course_note.txt

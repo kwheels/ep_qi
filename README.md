@@ -27,6 +27,7 @@ Small Python files at the repository root preserve previously shared commands. T
 | R analysis with note eligibility and anything-counts access | `analysis/ptx_analysis_v2.R` | [R note enrichment](docs/R_NOTE_ENRICHMENT.md) |
 | HRS abstract counts, demographics and three chi-squared tests | `analysis/hrs_abstract_analysis.R` | [Abstract analysis](docs/HRS_ABSTRACT_ANALYSIS.md) |
 | Export specific saved analysis cases | `scripts/export_analysis_cases.py` | [Abstract analysis](docs/HRS_ABSTRACT_ANALYSIS.md) |
+| Package Amrish analysis handoff | `scripts/package_amrish_share.py` | [Package contents and usage](docs/AMRISH_SHARE.md) |
 | Extract inserted/attempted lead counts | `scripts/extract_lead_counts.py` | [Obesity and lead count](docs/HRS_ABSTRACT_ANALYSIS.md#obesity-and-lead-count) |
 | Analyze obesity and lead count | `analysis/analyze_obesity_leads.R` | [Obesity and lead count](docs/HRS_ABSTRACT_ANALYSIS.md#obesity-and-lead-count) |
 | Compare access-technique combinations | `analysis/analyze_access_combinations.R` | [Combination analyses](docs/HRS_ABSTRACT_ANALYSIS.md#access-technique-combinations) |

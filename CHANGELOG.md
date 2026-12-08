@@ -103,3 +103,5 @@
 - Add ever-recorded obesity from encounter-level Comorbidities.csv, patient prevalence and procedure-level PTX comparisons. Add new/attempted transvenous lead counts with duplicate/conflict review, a count-only extractor preserving adjudicated files, and Pearson/two-sided Fisher exact tests for both predictors.
 
 - Fix direct Rscript execution of obesity/lead and combination runners when no source() frame exists; verify both direct CLI and sourced execution against synthetic inputs.
+
+- Add a local, relocatable amrish_share packager with explicit data/code selection, source/result snapshots, reviewed configurations, per-file reasons and SHA-256 hashes, portable R/bash runners and managed-file-only replacement. Ignore generated handoff folders in Git.
