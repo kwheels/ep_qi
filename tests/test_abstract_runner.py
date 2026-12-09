@@ -177,6 +177,15 @@ class AbstractRunnerTests(unittest.TestCase):
             self.assertFalse((relocated / "rerun_results/shareable/access_obesity_lead_adjusted.csv").exists())
             self.assertTrue((relocated / "rerun_results/shareable/obesity_prevalence.csv").exists())
             self.assertTrue((relocated / "rerun_results/shareable/lead_count_summary.csv").exists())
+            results = relocated / "rerun_results/shareable"
+            self.assertTrue((results / "access_chisquared_noteonly.csv").exists())
+            for extra in ["access_chisquared.csv", "access_chisquared_completedemo.csv",
+                          "access_combination_chisquared.csv", "access_combination_chisquared_completedemo.csv",
+                          "access_sensitivity_cohort_counts.csv", "access_ptx.png", "access_ptx_completedemo.png"]:
+                self.assertFalse((results / extra).exists(), extra)
+            with (results / "access_chisquared_noteonly.csv").open(newline="", encoding="utf-8") as handle:
+                self.assertEqual([row["technique"] for row in csv.DictReader(handle)],
+                                 ["Micropuncture", "Ultrasound", "Venogram", "Fluoroscopy without venogram"])
             # Custom external data/output paths, with spaces, sourced from an
             # unrelated working directory as in a non-Armis RStudio session.
             external_data = root / "external inputs"

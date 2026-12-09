@@ -111,3 +111,5 @@
 ## 2026-12-09
 
 - Simplify the existing Amrish packager to five required R files and finalized inputs only, removing managed old snapshots, notes, QC/tests and extra runners on replacement. Keep portable path settings. Reorganize the main abstract analysis around active obesity/lead summaries and PTX tests, with a disabled/commented optional obesity/lead-adjusted Firth section. The handoff disables all QC/review exports.
+
+- Amrish package only: generate a note-only R entry point, omitting alternative cohort tests/figures while retaining obesity and lead analyses; leave the Armis2 main script unchanged.

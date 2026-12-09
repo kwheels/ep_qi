@@ -90,3 +90,5 @@ The packager freezes the existing inference subset or existing no-access subset
 keys; it never derives broader membership from a new cohort. Copy hashes and
 managed paths are stored internally. This is not proof that earlier saved
 results corresponded to current inputs; reproduce results by running the code.
+
+The packaged main R entry point is generated for the note-only cohort alone: separate venogram/fluoroscopy comparisons, technique combinations, one figure set, demographics, obesity and lead-count results. No complete-demographics sensitivity analyses or duplicate combined-imaging analyses run. The repository main Armis2 analysis remains unchanged. Existing rerun_results from earlier runs are preserved; use a clean output folder to avoid mistaking old files for new outputs.

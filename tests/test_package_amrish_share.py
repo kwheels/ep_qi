@@ -21,6 +21,8 @@ class SharePackageTests(unittest.TestCase):
             (repo / name).write_text("Synthetic fixture\n")
         for name in ["hrs_abstract_analysis.R", "note_merge_helpers.R", "abstract_helpers.R", "predictor_helpers.R", "access_figures.R"]:
             (repo / "analysis" / name).write_text("# synthetic\n")
+        main = Path(__file__).resolve().parents[1] / "analysis/hrs_abstract_analysis.R"
+        (repo / "analysis/hrs_abstract_analysis.R").write_text(main.read_text(encoding="utf-8-sig"), encoding="utf-8")
         (repo / ".env").write_text("DO_NOT_PACKAGE=secret\n")
         for name in ["Micropuncture.xlsx", "manual_procedure_review.xlsx", "access_technique_reviewed.csv", "ptx_patients_clean.csv"]:
             (data / name).write_bytes(b"synthetic input\n")
