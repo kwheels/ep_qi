@@ -45,6 +45,7 @@ institutional research-data location. Do not commit the generated folder.
 | `PACKAGE_INFO.json` | Package format, UTC creation time, Git commit/dirty state, source roots and optional omissions. |
 | `README.md`, runners and dependency installer | Collaborator-facing instructions and relocation-safe execution. |
 | `verify_package.py` | Check file sizes and hashes before rerunning or after transfer. |
+| `paths.R` | Single editable collaborator path configuration; defaults are package-relative. |
 
 The original encrypted demographics workbook/password, `.git`, `.env`, caches,
 unrelated files and unused long demographic tables are not automatically included.
@@ -54,14 +55,31 @@ The extracted demographic sources are sufficient for the current R analysis.
 
 ```bash
 cd /approved/path/amrish_share
-module load R/4.5.1
 python3 verify_package.py
 # Only if needed:
 Rscript install_dependencies.R
-bash run_analysis.sh
+Rscript run_analysis.R
 ```
 
-RStudio users can `source()` `run_analysis.R` by its full path. The wrapper sets
+No Armis2 account, original home paths or module system are required. Install R
+4.5.1 or a compatible newer version on the destination system. On a cluster,
+load its own R module if necessary; `module load R/4.5.1` is only an Armis2
+example, not a required command for another machine. Linux/macOS users can also
+use `bash run_analysis.sh`; Windows users can run Rscript or use RStudio.
+
+For example, after placing the folder at `C:/Research/amrish_share`:
+
+```r
+source("C:/Research/amrish_share/install_dependencies.R") # only if needed
+source("C:/Research/amrish_share/run_analysis.R")
+```
+
+Replace the example folder with Amrish's actual location. RStudio's current
+working directory does not matter when sourcing by full path. Run the top-level
+runner rather than an internal analysis script directly: the runner supplies
+the portable `hrs.*` options that override the original Armis2 defaults.
+
+The wrapper sets
 all data/helper paths relative to its own location and refreshes the reviewed
 demographic map from `snapshot/` on each run. New results go to `rerun_results/`;
 the original `data/` and `snapshot/` remain unchanged. Default settings are the
@@ -70,6 +88,40 @@ The runner reuses the frozen assumption subset. Dependencies are R 4.5.1,
 dplyr >=1.1, ggplot2 >=3.4, tidyr, stringr, lubridate, readr, readxl and janitor.
 Optional raw-note tools use Python 3.6+; demographic XLSX extraction also needs
 the Python packages documented under `code/demographic_extraction/`.
+
+## Amrish's input and output paths
+
+**If moving the complete package:** no configuration edits are needed. Keep
+`code/`, `data/`, `snapshot/`, `paths.R` and the runner together.
+
+**If storing inputs or results elsewhere:** edit only `paths.R`. For example,
+change these entries in its `amrish_paths` list on Windows:
+
+```r
+data_dir = "D:/CIED/input_data",
+output_dir = "D:/CIED/amrish_results",
+```
+
+Or on Linux/macOS:
+
+```r
+data_dir = "/project/cied/input_data",
+output_dir = "/project/cied/amrish_results",
+```
+
+Use forward slashes in Windows R strings. Relative paths are relative to the
+package root; absolute paths refer to the stated external location. Preserve
+the input filenames and subfolder structure. `NULL` entries automatically
+derive demographic, eligibility, comorbidity, lead-count and frozen-subset paths
+from `data_dir`. Individual file overrides are available if those inputs are
+stored separately. `analysis_dir` and `snapshot_dir` normally remain unchanged.
+
+The runner prints the resolved code/input/output paths and lists any missing
+files with an instruction to correct `paths.R`. It refuses an output directory
+inside `snapshot/`. Source data and reference results are not intentionally
+overwritten. The verifier checks the bundled data/code; it does not validate a
+different external data source configured by Amrish. Intentional `paths.R`
+changes are reported separately without failing all data/code verification.
 
 ## Path overrides
 
@@ -93,6 +145,7 @@ Without `--replace`, an existing nonempty folder is refused. Replacement require
 a package marker from this tool. Only previously manifested files are replaced
 or removed; unrelated collaborator notes and `rerun_results/` are preserved.
 An unmanaged file conflicting with a new package path stops the operation.
+An existing managed `paths.R` is retained, preserving collaborator settings.
 No original source file is modified. Completed copies are verified in a temporary
 build folder before publication; no recursive delete of an existing handoff is
 performed. A final publication can still be interrupted by filesystem failures;

@@ -147,31 +147,77 @@ def plan_package(repo, data_dir, output_dir, demographic_dir, notes_file, comorb
     return plan, optional, frozen, fallback
 
 
-RUNNER = '''# Relocatable handoff runner. R 4.5.1; run: Rscript run_analysis.R
+PATHS = '''# EDIT THIS FILE if your input/output folders differ from the package layout.
+# Leave defaults unchanged when you move the complete amrish_share folder.
+# Relative paths are relative to amrish_share, never RStudio's working folder.
+# Absolute examples: "C:/Research/amrish_data" (Windows), "/project/data" (Linux).
+# Use forward slashes in R strings. NULL derives a path from data_dir below.
+amrish_paths <- list(
+  data_dir = "data",                       # Folder with the two XLSX and reviewed CSV inputs
+  output_dir = "rerun_results",            # New results; may be an absolute writable folder
+  analysis_dir = "code/analysis",          # Packaged R scripts/helpers
+  snapshot_dir = "snapshot",               # Reviewed map/reference results
+  demographic_dir = NULL,                  # DATA_DIR/demographic_extraction_output
+  eligibility_file = NULL,                 # DATA_DIR/procedure_categories_v1/procedure_eligibility.csv
+  comorbidities_file = NULL,                # DEMOGRAPHIC_DIR/long/Comorbidities.csv
+  lead_count_file = NULL,                   # DATA_DIR/procedure_inventory_v1/lead_counts.csv
+  fluoroscopy_subset_file = NULL            # DATA_DIR/fluoroscopy_assumption_subset.csv
+)
+'''
+
+RUNNER = '''# Portable R/RStudio runner. R 4.5.1+; no Armis2 module commands required.
+# Run: Rscript run_analysis.R, or source this file by its full path in RStudio.
+# Edit paths.R for custom folders; otherwise move the entire package unchanged.
 # Existing snapshot/ and data/ are preserved; new results go to rerun_results/.
 cli <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))
 sourced <- as.character(unlist(lapply(sys.frames(), function(frame) frame$ofile), use.names = FALSE))
-locations <- c(getOption("amrish.bundle_dir", character()), dirname(rev(sourced)), dirname(cli), ".")
+locations <- c(getOption("amrish.bundle_dir", character()), Sys.getenv("AMRISH_SHARE_DIR", unset=""), dirname(rev(sourced)), dirname(cli), ".")
+locations <- locations[!is.na(locations) & nzchar(locations)]
 locations <- locations[vapply(locations, function(p) file.exists(file.path(p, "PACKAGE_INFO.json")), logical(1))]
 if (!length(locations)) stop("Source run_analysis.R by full path or set options(amrish.bundle_dir='/path/to/amrish_share').")
 bundle <- normalizePath(locations[1], mustWork = TRUE)
+config <- new.env(parent = baseenv())
+source(file.path(bundle, "paths.R"), local = config)
+paths <- config$amrish_paths
+allowed <- c("data_dir", "output_dir", "analysis_dir", "snapshot_dir", "demographic_dir", "eligibility_file", "comorbidities_file", "lead_count_file", "fluoroscopy_subset_file")
+if (!is.list(paths) || any(!names(paths) %in% allowed)) stop("Invalid paths.R settings; see its documented amrish_paths list.")
+resolve <- function(value, fallback) {
+  if (is.null(value)) return(fallback)
+  if (!is.character(value) || length(value) != 1L || is.na(value) || !nzchar(value)) stop("Each configured path must be a single string or NULL.")
+  value <- path.expand(chartr(intToUtf8(92), "/", value))
+  if (grepl("^(/|[A-Za-z]:/)", value)) value else file.path(bundle, value)
+}
+data_dir <- resolve(paths$data_dir, file.path(bundle, "data"))
+result_dir <- resolve(paths$output_dir, file.path(bundle, "rerun_results"))
+analysis_dir <- resolve(paths$analysis_dir, file.path(bundle, "code/analysis"))
+snapshot_dir <- resolve(paths$snapshot_dir, file.path(bundle, "snapshot"))
+demographic_dir <- resolve(paths$demographic_dir, file.path(data_dir, "demographic_extraction_output"))
+eligibility_file <- resolve(paths$eligibility_file, file.path(data_dir, "procedure_categories_v1/procedure_eligibility.csv"))
+comorbidities_file <- resolve(paths$comorbidities_file, file.path(demographic_dir, "long/Comorbidities.csv"))
+lead_count_file <- resolve(paths$lead_count_file, file.path(data_dir, "procedure_inventory_v1/lead_counts.csv"))
+subset_file <- resolve(paths$fluoroscopy_subset_file, file.path(data_dir, "fluoroscopy_assumption_subset.csv"))
+required <- c(file.path(data_dir, c("Micropuncture.xlsx", "manual_procedure_review.xlsx", "access_technique_reviewed.csv", "ptx_patients_clean.csv")),
+  file.path(demographic_dir, "patients.csv"), eligibility_file, comorbidities_file, subset_file,
+  file.path(snapshot_dir, "demographic_field_map.csv"), file.path(analysis_dir, "hrs_abstract_analysis.R"))
+if (any(!file.exists(required))) stop("Configured files are missing. Edit paths.R:\\n", paste(required[!file.exists(required)], collapse="\\n"))
 needed <- c("dplyr", "tidyr", "stringr", "lubridate", "readr", "readxl", "janitor", "ggplot2")
 missing <- needed[!vapply(needed, requireNamespace, logical(1), quietly = TRUE)]
 if (length(missing)) stop("Install missing R packages: ", paste(missing, collapse=", "), ". See install_dependencies.R.")
-result_dir <- file.path(bundle, "rerun_results")
+if (packageVersion("dplyr") < "1.1.0" || packageVersion("ggplot2") < "3.4.0") stop("Update dplyr to >=1.1 and ggplot2 to >=3.4.")
+snapshot_root <- normalizePath(snapshot_dir, winslash="/", mustWork=TRUE)
+output_root <- normalizePath(result_dir, winslash="/", mustWork=FALSE)
+if (output_root == snapshot_root || startsWith(output_root, paste0(snapshot_root, "/"))) stop("Choose an output_dir outside snapshot/ to preserve the reference results.")
 dir.create(result_dir, recursive = TRUE, showWarnings = FALSE)
 # Use this package's reviewed map on every run, not a stale prior rerun map.
 map <- file.path(result_dir, "demographic_field_map.csv")
-if (!file.copy(file.path(bundle, "snapshot/demographic_field_map.csv"), map, overwrite=TRUE)) stop("Cannot seed demographic map.")
-options(hrs.analysis_dir = file.path(bundle, "code/analysis"),
-  hrs.data_dir = file.path(bundle, "data"), hrs.output_dir = result_dir,
-  hrs.demographic_dir = file.path(bundle, "data/demographic_extraction_output"),
-  hrs.eligibility_file = file.path(bundle, "data/procedure_categories_v1/procedure_eligibility.csv"),
-  hrs.comorbidities_file = file.path(bundle, "data/demographic_extraction_output/long/Comorbidities.csv"),
-  hrs.lead_count_file = file.path(bundle, "data/procedure_inventory_v1/lead_counts.csv"),
-  hrs.fluoroscopy_assumption_subset = file.path(bundle, "data/fluoroscopy_assumption_subset.csv"),
+if (!file.copy(file.path(snapshot_dir, "demographic_field_map.csv"), map, overwrite=TRUE)) stop("Cannot seed demographic map.")
+message("Analysis code: ", analysis_dir, "\\nInput data: ", data_dir, "\\nNew results: ", result_dir)
+options(hrs.analysis_dir = analysis_dir, hrs.data_dir = data_dir, hrs.output_dir = result_dir,
+  hrs.demographic_dir = demographic_dir, hrs.eligibility_file = eligibility_file,
+  hrs.comorbidities_file = comorbidities_file, hrs.lead_count_file = lead_count_file,
+  hrs.fluoroscopy_assumption_subset = subset_file,
   hrs.unconfirmed_revision_policy = "access_flag", hrs.dob_encoding = "auto", hrs.make_figures = TRUE)
-source(file.path(bundle, "code/analysis/hrs_abstract_analysis.R"))
+source(file.path(analysis_dir, "hrs_abstract_analysis.R"))
 '''
 
 VERIFIER = '''#!/usr/bin/env python3
@@ -180,7 +226,7 @@ import csv
 import hashlib
 from pathlib import Path
 root = Path(__file__).resolve().parent
-failures = []
+failures, configured = [], []
 with (root / "manifest.csv").open(newline="", encoding="utf-8") as handle:
     for row in csv.DictReader(handle):
         path = (root / row["path"]).resolve()
@@ -191,12 +237,14 @@ with (root / "manifest.csv").open(newline="", encoding="utf-8") as handle:
                 for block in iter(lambda: source.read(1024 * 1024), b""):
                     sha.update(block)
             if path.stat().st_size != int(row["bytes"]) or sha.hexdigest() != row["sha256"]:
-                failures.append(row["path"])
+                (configured if row["path"] == "paths.R" and row["role"] == "editable_configuration" else failures).append(row["path"])
         except (OSError, ValueError):
             failures.append(row["path"])
 if failures:
     raise SystemExit("Missing/changed package files: " + ", ".join(failures))
-print("All manifested package files verified.")
+print("All data/code package files verified.")
+if configured:
+    print("Edited path configuration (review intentionally): " + ", ".join(configured))
 '''
 
 
@@ -255,14 +303,19 @@ def build_package(repo, data_dir, output_dir, demographic_dir=None, notes_file=N
                    "Freeze existing no-access QC membership, or empty set when no prior subset exists", fallback if fallback.is_file() else "generated empty subset")
         generated = {
             "run_analysis.R": RUNNER,
+            "paths.R": PATHS,
             "verify_package.py": VERIFIER,
             "run_analysis.sh": '#!/usr/bin/env bash\n# Run from any directory; original data/snapshot stay unchanged.\nset -euo pipefail\npackage_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"\nexec Rscript "$package_dir/run_analysis.R"\n',
-            "install_dependencies.R": '# Optional one-time dependency installation; no dataset reads.\npackages <- c("dplyr", "tidyr", "stringr", "lubridate", "readr", "readxl", "janitor", "ggplot2")\nmissing <- packages[!vapply(packages, requireNamespace, logical(1), quietly=TRUE)]\nif (length(missing)) install.packages(missing, repos="https://cloud.r-project.org")\n',
+            "install_dependencies.R": '# Install missing packages or required minimum versions; no dataset reads.\npackages <- c("dplyr", "tidyr", "stringr", "lubridate", "readr", "readxl", "janitor", "ggplot2")\nmissing <- packages[!vapply(packages, requireNamespace, logical(1), quietly=TRUE)]\nminimum <- c(dplyr="1.1.0", ggplot2="3.4.0")\noutdated <- names(minimum)[vapply(names(minimum), function(p) requireNamespace(p, quietly=TRUE) && packageVersion(p) < package_version(minimum[[p]]), logical(1))]\nto_install <- unique(c(missing, outdated))\nif (length(to_install)) install.packages(to_install, repos="https://cloud.r-project.org")\n',
             "README.md": package_readme(optional),
         }
         for relative, text in generated.items():
-            (stage / relative).write_text(text, encoding="utf-8")
-            record(relative, "handoff_instructions", "Portable execution and documented package contents")
+            if relative == "paths.R" and relative in old_paths and (destination / relative).is_file():
+                shutil.copy2(str(destination / relative), str(stage / relative))
+            else:
+                (stage / relative).write_text(text, encoding="utf-8")
+            record(relative, "editable_configuration" if relative == "paths.R" else "handoff_instructions",
+                   "Editable collaborator input/output paths" if relative == "paths.R" else "Portable execution and documented package contents")
         info = dict(format=FORMAT, created_utc=datetime.now(timezone.utc).isoformat(), identifiable_data=True,
                     source_repository=str(repo), git=git_info(repo), source_data_dir=str(data_dir),
                     source_output_dir=str(output_dir), optional_missing=optional, packaged_file_count=len(manifest),
@@ -296,7 +349,7 @@ def package_readme(optional):
     return '''# Amrish HRS analysis handoff
 
 This is an identifiable research package: MRNs, dates, DOBs and clinical notes
-may be present. Keep it on Armis2 or an institutionally approved research-data
+may be present. Keep it in an institutionally approved research-data
 location. Packaging does not upload, email, encrypt or de-identify anything.
 
 ## Contents and purpose
@@ -312,23 +365,51 @@ location. Packaging does not upload, email, encrypt or de-identify anything.
 - manifest.csv: per-file reason, original path, bytes and SHA-256 hash.
 - PACKAGE_INFO.json: creation time, source locations and Git commit/dirty state.
 - run_analysis.R / run_analysis.sh: relocate paths and write rerun_results/.
+- paths.R: the single editable input/output configuration for any machine.
 - install_dependencies.R: optional missing-package installation from CRAN.
 - verify_package.py: streamed verification of all manifested files.
 
 ## Run
-Use R 4.5.1 on Armis2. Required: dplyr >=1.1, ggplot2 >=3.4, tidyr, stringr,
-lubridate, readr, readxl and janitor. From this folder:
+Use installed R 4.5.1 or a compatible newer R on Windows, macOS or Linux.
+No Armis2 paths, account or module system are required. Required packages:
+dplyr >=1.1, ggplot2 >=3.4, tidyr, stringr, lubridate, readr, readxl and janitor.
+Move the complete folder, keeping code/, data/ and snapshot/ together. Then:
 ```
-module load R/4.5.1
+# Terminal (Rscript must be installed/on PATH):
 python3 verify_package.py
 # Only if packages are missing:
 Rscript install_dependencies.R
-bash run_analysis.sh
+Rscript run_analysis.R
 ```
-In RStudio source run_analysis.R by its full path. All input paths are relative
-to this package; no original user home path is needed. New outputs are written
-to rerun_results/, with the reviewed demographic map seeded from snapshot/.
+On a cluster, load its R module only if that environment requires it; the module
+name may differ from Armis2. Linux/macOS may also use bash run_analysis.sh.
+In Windows RStudio:
+```r
+source("C:/Research/amrish_share/install_dependencies.R") # only if needed
+source("C:/Research/amrish_share/run_analysis.R")
+```
+Replace C:/Research/amrish_share with the actual package location. The runner
+finds itself; moving the complete package needs no other path edits and does
+not depend on RStudio's working directory. New outputs go to rerun_results/,
+with the reviewed demographic map seeded from snapshot/.
 The frozen inference subset is reused, never expanded from a new cohort.
+
+## Custom input/output locations: edit paths.R
+All relative paths are resolved against this package, not the working directory.
+For inputs on a different Windows drive, change only these list entries:
+```r
+data_dir = "D:/CIED/input_data",
+output_dir = "D:/CIED/amrish_results",
+```
+Linux/macOS equivalents could be /project/cied/input_data and
+/project/cied/amrish_results. Use forward slashes in Windows R strings.
+Keep the packaged filenames and data subfolders. NULL settings derive the
+demographic, eligibility, obesity, lead and frozen-subset paths from data_dir.
+Override those individual file settings if their locations differ. Keep
+snapshot_dir/code paths unchanged when those folders stay in the package.
+Missing configured files produce an error listing the paths to correct.
+The verifier allows intentional edits to paths.R while strictly checking data
+and code. --replace preserves an existing managed paths.R configuration.
 
 Raw-note regeneration (Python 3.6+, standard library) is optional:
 ```

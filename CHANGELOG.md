@@ -105,3 +105,5 @@
 - Fix direct Rscript execution of obesity/lead and combination runners when no source() frame exists; verify both direct CLI and sourced execution against synthetic inputs.
 
 - Add a local, relocatable amrish_share packager with explicit data/code selection, source/result snapshots, reviewed configurations, per-file reasons and SHA-256 hashes, portable R/bash runners and managed-file-only replacement. Ignore generated handoff folders in Git.
+
+- Add an editable paths.R handoff configuration with package-relative or absolute Windows/Linux input/output paths, preflight errors, RStudio instructions and no Armis2 module dependency. Preserve collaborator path settings on package refresh; distinguish intentional settings edits during checksum verification.

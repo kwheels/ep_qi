@@ -171,6 +171,24 @@ class AbstractRunnerTests(unittest.TestCase):
             self.assertEqual(reproduced["included_procedures"], counts["included_procedures"])
             self.assertEqual(reproduced["included_procedures_with_ptx"], counts["included_procedures_with_ptx"])
             self.assertTrue((relocated / "snapshot/private/final_procedure_dataset.csv").exists())
+            # Custom external data/output paths, with spaces, sourced from an
+            # unrelated working directory as in a non-Armis RStudio session.
+            external_data = root / "external inputs"
+            external_results = root / "external results"
+            (relocated / "data").resolve().relative_to(root.resolve())
+            external_data.resolve().relative_to(root.resolve())
+            (relocated / "data").rename(external_data)
+            config_text = ('amrish_paths <- list(data_dir=' + json.dumps(external_data.as_posix()) +
+                           ', output_dir=' + json.dumps(external_results.as_posix()) + ')\n')
+            (relocated / "paths.R").write_text(config_text, encoding="utf-8")
+            custom_expression = 'source(' + json.dumps((relocated / "run_analysis.R").as_posix()) + ')'
+            custom = subprocess.run([rscript, "--vanilla", "-e", custom_expression], cwd=str(root),
+                                    env=environment, capture_output=True, text=True)
+            self.assertEqual(custom.returncode, 0, custom.stdout + custom.stderr)
+            with (external_results / "shareable/cohort_counts.csv").open(newline="", encoding="utf-8") as handle:
+                custom_counts = next(csv.DictReader(handle))
+            self.assertEqual(custom_counts["included_procedures"], counts["included_procedures"])
+            self.assertEqual(custom_counts["included_procedures_with_ptx"], counts["included_procedures_with_ptx"])
 
 
 if __name__ == "__main__":
