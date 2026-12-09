@@ -107,3 +107,7 @@
 - Add a local, relocatable amrish_share packager with explicit data/code selection, source/result snapshots, reviewed configurations, per-file reasons and SHA-256 hashes, portable R/bash runners and managed-file-only replacement. Ignore generated handoff folders in Git.
 
 - Add an editable paths.R handoff configuration with package-relative or absolute Windows/Linux input/output paths, preflight errors, RStudio instructions and no Armis2 module dependency. Preserve collaborator path settings on package refresh; distinguish intentional settings edits during checksum verification.
+
+## 2026-12-09
+
+- Simplify the existing Amrish packager to five required R files and finalized inputs only, removing managed old snapshots, notes, QC/tests and extra runners on replacement. Keep portable path settings. Reorganize the main abstract analysis around active obesity/lead summaries and PTX tests, with a disabled/commented optional obesity/lead-adjusted Firth section. The handoff disables all QC/review exports.

@@ -79,7 +79,7 @@ predictor_ptx_test <- function(data, variable, label, binary = FALSE) {
     test_status = status)
 }
 
-write_predictor_outputs <- function(cohort, private_dir, shareable_dir) {
+write_predictor_outputs <- function(cohort, private_dir, shareable_dir, write_qc = TRUE) {
   patients <- cohort %>% filter(!is.na(mrn)) %>% arrange(mrn, procedure_date) %>% group_by(mrn) %>% slice_head(n = 1) %>% ungroup()
   n_known <- sum(!is.na(patients$obesity))
   prevalence <- tibble(n_identifiable_patients = nrow(patients), n_obesity_known = n_known,
@@ -97,6 +97,42 @@ write_predictor_outputs <- function(cohort, private_dir, shareable_dir) {
   readr::write_csv(bind_rows(predictor_ptx_test(cohort, "obesity", "Documented obesity", TRUE),
                             predictor_ptx_test(cohort, "lead_count", "New/attempted lead count")),
                     file.path(shareable_dir, "obesity_lead_count_ptx_tests.csv"))
-  readr::write_csv(cohort %>% filter(is.na(lead_count)) %>% select(any_of(c("mrn", "procedure_date", "database_rows", "note_procedures", "lead_count", "note_lead_count_needs_review"))),
+  if (write_qc) readr::write_csv(cohort %>% filter(is.na(lead_count)) %>% select(any_of(c("mrn", "procedure_date", "database_rows", "note_procedures", "lead_count", "note_lead_count_needs_review"))),
                     file.path(private_dir, "lead_count_missing_review.csv"))
+}
+
+# Optional exploratory models only; the main script leaves its call commented.
+# Firth penalization handles separation, but does not solve limited event counts,
+# confounding, or repeated-procedure clustering. No missing values are imputed.
+# Lead count is entered numerically (per additional inserted/attempted lead).
+adjusted_access_models <- function(cohort) {
+  if (!requireNamespace("logistf", quietly = TRUE)) stop("Optional adjusted models require install.packages('logistf').")
+  raw <- if ("fluoroscopy_analysis" %in% names(cohort)) cohort$fluoroscopy_analysis else cohort$fluoroscopy_documented
+  exposures <- list(Micropuncture = cohort$micropuncture, Ultrasound = cohort$ultrasound,
+    Venogram = cohort$venogram, "Fluoroscopy without venogram" = fluoroscopy_without_venogram(as_access_flag(raw), as_access_flag(cohort$venogram)))
+  bind_rows(lapply(names(exposures), function(name) {
+    model_data <- data.frame(pneumothorax = as.integer(as_access_flag(cohort$pneumothorax)),
+      exposure = as.integer(as_access_flag(exposures[[name]])), obesity = as.integer(as_access_flag(cohort$obesity)),
+      lead_count = as.numeric(cohort$lead_count))
+    model_data <- model_data[complete.cases(model_data), , drop = FALSE]
+    result <- tibble(technique = name, n_complete = nrow(model_data), n_missing = nrow(cohort) - nrow(model_data),
+      n_ptx = sum(model_data$pneumothorax), adjusted_or = NA_real_, ci_low = NA_real_, ci_high = NA_real_,
+      p_value = NA_real_, model = "Firth logistic: access + documented obesity + numeric lead count",
+      status = "Not estimable: absent outcome group or rank-deficient predictors")
+    if (length(unique(model_data$pneumothorax)) < 2L) return(result)
+    design <- model.matrix(~ exposure + obesity + lead_count, model_data)
+    if (qr(design)$rank < ncol(design)) return(result)
+    warnings <- character()
+    fit <- tryCatch(withCallingHandlers(logistf::logistf(pneumothorax ~ exposure + obesity + lead_count,
+      data = model_data, firth = TRUE, pl = TRUE), warning = function(w) {
+        warnings <<- c(warnings, conditionMessage(w)); invokeRestart("muffleWarning")
+      }), error = identity)
+    if (inherits(fit, "error")) { result$status <- conditionMessage(fit); return(result) }
+    result$adjusted_or <- exp(fit$coefficients["exposure"])
+    result$ci_low <- exp(fit$ci.lower["exposure"])
+    result$ci_high <- exp(fit$ci.upper["exposure"])
+    result$p_value <- unname(fit$prob["exposure"])
+    result$status <- if (length(warnings)) paste(unique(warnings), collapse = "; ") else "Fitted; exploratory and not cluster-adjusted"
+    result
+  }))
 }

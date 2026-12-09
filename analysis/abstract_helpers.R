@@ -1,5 +1,52 @@
 # R 4.5.1-compatible helpers. Source note_merge_helpers.R first.
 
+# Optional local study audit exports. The minimal handoff disables this call;
+# it needs only the aggregate calculations elsewhere in this file.
+write_analysis_qc <- function(cohort, patients, merged, ptx, eligibility_audit,
+                              demo, obesity, demographic_dir, private_dir, shareable_dir) {
+  private <- function(x, name) readr::write_csv(x, file.path(private_dir, name))
+  shared <- function(x, name) readr::write_csv(x, file.path(shareable_dir, name))
+  private(merged$source_audit, "database_source_rows.csv")
+  private(merged$note_only, "notes_without_database_match.csv")
+  private(filter(cohort, fluoroscopy_assumption_subset), "fluoroscopy_assumption_audit.csv")
+  private(filter(eligibility_audit, tunneled_access), "tunneled_access_audit.csv")
+  private(eligibility_audit, "eligibility_audit.csv")
+  private(filter(eligibility_audit, note_subcutaneous_icd %in% TRUE | note_extravascular_icd %in% TRUE |
+    note_subcutaneous_icd_mention %in% TRUE | note_extravascular_icd_mention %in% TRUE |
+    access_eligibility_basis == "excluded_nontransvenous_database_type"), "nontransvenous_icd_audit.csv")
+  private(filter(eligibility_audit, !abstract_cohort_include), "excluded_procedures.csv")
+  private(ptx$assigned, "ptx_assignments.csv")
+  private(ptx$unmatched, "ptx_unmatched.csv")
+  private(ptx$multiple_candidates, "ptx_multiple_candidate_procedures.csv")
+  shared(field_candidates(demographic_dir), "field_candidates.csv")
+  shared(demo$dob_profile, "dob_format_profile.csv")
+  private(demo$dob_qc, "unparsed_dob_values.csv")
+  private(obesity$data, "obesity_patient_audit.csv")
+  private(obesity$qc, "obesity_source_qc.csv")
+  private(demo$issues, "demographic_multivalue_qc.csv")
+  private(filter(cohort, age_invalid), "invalid_ages.csv")
+  private(cohort, "final_procedure_dataset.csv")
+  private(patients, "final_patient_dataset.csv")
+  private(bind_rows(lapply(c("sex", "race", "ethnicity"), function(column) {
+    patients %>% transmute(variable = column, category = coalesce(.data[[column]], "Missing")) %>%
+      count(variable, category, name = "n_patients") %>% mutate(pct_all_identifiable_patients = 100 * n_patients / max(1, nrow(patients)))
+  })), "race_ethnicity_sex_categories.csv")
+  coverage <- note_access_coverage(cohort)
+  private(coverage$review, "noteonly_no_access_listed.csv")
+  private(coverage$guidance_review, "noteonly_no_guidance_listed.csv")
+  private(coverage$no_technique_review, "noteonly_no_technique_listed.csv")
+  shared(coverage$summary, "noteonly_access_coverage.csv")
+  shared(coverage$patterns, "noteonly_access_patterns.csv")
+  shared(bind_rows(schema_without_values(cohort, "final_procedure_dataset"), schema_without_values(patients, "final_patient_dataset")), "final_dataset_schema.csv")
+  paths <- c(file.path(demographic_dir, "patients.csv"), list.files(file.path(demographic_dir, "long"), "\\.csv$", full.names = TRUE))
+  shared(bind_rows(lapply(paths[file.exists(paths)], function(path) {
+    sample <- readr::read_csv(path, n_max = 1000, col_types = readr::cols(.default = "c"), show_col_types = FALSE)
+    schema_without_values(sample, basename(path))
+  })), "demographic_input_schema.csv")
+  if (!file.exists(file.path(private_dir, "diagnosis_terms_for_review.csv"))) private(diagnosis_inventory(patients, cohort), "diagnosis_terms_for_review.csv")
+  private(diagnosis_inventory(patients, cohort), "diagnosis_terms_generated.csv")
+}
+
 abstract_cohort <- function(data, revision_policy = c("access_flag", "exclude")) {
   revision_policy <- match.arg(revision_policy)
   data <- apply_access_eligibility(data)

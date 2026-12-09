@@ -158,7 +158,7 @@ class AbstractRunnerTests(unittest.TestCase):
             notes = root / "selected_notes.csv"
             csv_file(notes, ["phi_mrn", "proc_date", "full_note"],
                      [["00001", "2024-01-01", "PROCEDURES PERFORMED:\n- Atrial lead insertion\nANESTHESIA: General"]])
-            bundle = build_package(repo, root, output, notes_file=notes)
+            bundle = build_package(repo, root, output)
             relocated = root / "relocated_amrish_share"
             bundle.resolve().relative_to(root.resolve())
             relocated.resolve().relative_to(root.resolve())
@@ -170,7 +170,13 @@ class AbstractRunnerTests(unittest.TestCase):
                 reproduced = next(csv.DictReader(handle))
             self.assertEqual(reproduced["included_procedures"], counts["included_procedures"])
             self.assertEqual(reproduced["included_procedures_with_ptx"], counts["included_procedures_with_ptx"])
-            self.assertTrue((relocated / "snapshot/private/final_procedure_dataset.csv").exists())
+            self.assertFalse((relocated / "snapshot").exists())
+            self.assertFalse((relocated / "code/tests").exists())
+            self.assertFalse((relocated / "rerun_results/private").exists())
+            self.assertFalse((relocated / "rerun_results/shareable/final_dataset_schema.csv").exists())
+            self.assertFalse((relocated / "rerun_results/shareable/access_obesity_lead_adjusted.csv").exists())
+            self.assertTrue((relocated / "rerun_results/shareable/obesity_prevalence.csv").exists())
+            self.assertTrue((relocated / "rerun_results/shareable/lead_count_summary.csv").exists())
             # Custom external data/output paths, with spaces, sourced from an
             # unrelated working directory as in a non-Armis RStudio session.
             external_data = root / "external inputs"
